@@ -1,5 +1,6 @@
 .zcompdump*
 .zshenv
+.zsh_history
 test.sh
 
 .config/zsh/ohmyzsh
