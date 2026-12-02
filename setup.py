@@ -12,6 +12,7 @@ import sys
 
 
 AGENT_SKILLS_REPO = "K-Dense-AI/scientific-agent-skills"
+NVM_VERSION = "v0.41.0"
 AGENT_SKILLS = (
     # Scientific Packages / Data Analysis & Visualization
     "matplotlib",
@@ -40,13 +41,15 @@ def run(*args: str) -> None:
     subprocess.run(args, check=True)
 
 
-def run_installer(url: str) -> None:
+def run_installer(
+    url: str, *, shell: str = "sh", env: dict[str, str] | None = None
+) -> None:
     curl = require_command("curl")
-    shell = require_command("sh")
+    shell = require_command(shell)
     script = subprocess.run(
         [curl, "-fsSL", url], check=True, stdout=subprocess.PIPE, text=True
     ).stdout
-    subprocess.run([shell], input=script, text=True, check=True)
+    subprocess.run([shell], input=script, text=True, check=True, env=env)
 
 
 def stow() -> None:
@@ -107,8 +110,80 @@ def update_uv() -> None:
     run(require_command("uv"), "self", "update")
 
 
+def install_npm() -> None:
+    directory = nvm_directory()
+    if not (directory / "nvm.sh").is_file():
+        raise RuntimeError("NVM is not installed. Run ./setup.py nvm install first.")
+    subprocess.run(
+        [
+            require_command("bash"),
+            "-c",
+            'set -e; . "$NVM_DIR/nvm.sh" --no-use; nvm install --lts',
+        ],
+        env=dict(os.environ, NVM_DIR=str(directory)),
+        check=True,
+    )
+    print("Node.js LTS and npm installed. Open a new login shell to load them.")
+
+
 def update_npm() -> None:
     run(require_command("npm"), "install", "-g", "npm@latest")
+
+
+def nvm_directory() -> Path:
+    directory = Path(
+        os.environ.get("NVM_DIR") or Path.home() / ".config/nvm"
+    ).expanduser()
+    resolved = directory.resolve()
+    home = Path.home().resolve()
+    repo = Path(__file__).resolve().parent
+    if directory.is_symlink() or resolved in {
+        home,
+        home / ".config",
+        *home.parents,
+        repo,
+        *repo.parents,
+    }:
+        raise RuntimeError(f"Refusing unsafe NVM directory: {directory}")
+    return resolved
+
+
+def install_nvm() -> None:
+    directory = nvm_directory()
+    directory.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, NVM_DIR=str(directory), PROFILE="/dev/null")
+    run_installer(
+        f"https://raw.githubusercontent.com/nvm-sh/nvm/{NVM_VERSION}/install.sh",
+        shell="bash",
+        env=env,
+    )
+    print(f"NVM installed in {directory}. Open a new login shell to load it.")
+
+
+def update_nvm() -> None:
+    if not (nvm_directory() / "nvm.sh").is_file():
+        raise RuntimeError("NVM is not installed. Run ./setup.py nvm install first.")
+    install_nvm()
+
+
+def uninstall_nvm() -> None:
+    directory = nvm_directory()
+    if not directory.exists():
+        print(f"NVM is not installed in {directory}.")
+        return
+    if not (directory / "nvm.sh").is_file():
+        raise RuntimeError(f"Refusing to remove {directory}: nvm.sh is missing.")
+    try:
+        answer = input(
+            f"Remove {directory}, including all NVM-managed Node versions and global packages? [y/N] "
+        )
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() not in {"y", "yes"}:
+        print("Uninstall cancelled.")
+        return
+    shutil.rmtree(directory)
+    print("NVM removed. Open a new login shell to clear the loaded NVM functions.")
 
 
 def install_context7() -> None:
@@ -188,13 +263,31 @@ def build_parser() -> argparse.ArgumentParser:
             (("install", install_codex), ("update", update_codex)),
         ),
         ("uv", "Manage uv.", (("install", install_uv), ("update", update_uv))),
-        ("npm", "Manage npm itself.", (("update", update_npm),)),
+        (
+            "npm",
+            "Install npm with Node.js LTS, or update npm itself.",
+            (("install", install_npm), ("update", update_npm)),
+        ),
+        (
+            "nvm",
+            "Manage Node Version Manager.",
+            (
+                ("install", install_nvm),
+                ("update", update_nvm),
+                ("uninstall", uninstall_nvm),
+            ),
+        ),
     ):
         tool = commands.add_parser(name, help=description)
         tool_actions = tool.add_subparsers(dest="operation", required=True)
         for operation, action in actions:
             tool_actions.add_parser(
-                operation, help=f"{operation.capitalize()} {name}."
+                operation,
+                help=(
+                    "Install Node.js LTS and bundled npm through NVM."
+                    if name == "npm" and operation == "install"
+                    else f"{operation.capitalize()} {name}."
+                ),
             ).set_defaults(action=action)
 
     agent = commands.add_parser("agent", help="Manage shared agent resources.")
