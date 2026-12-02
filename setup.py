@@ -3,13 +3,12 @@
 
 import argparse
 import os
-from pathlib import Path
 import re
 import shlex
 import shutil
 import subprocess
 import sys
-
+from pathlib import Path
 
 AGENT_SKILLS_REPO = "K-Dense-AI/scientific-agent-skills"
 NVM_VERSION = "v0.41.0"
@@ -84,11 +83,18 @@ def install_oh_my_zsh_plugins() -> None:
     custom = Path(os.environ.get("ZSH_CUSTOM") or Path.home() / ".oh-my-zsh/custom")
     plugins = custom / "plugins"
     plugins.mkdir(parents=True, exist_ok=True)
-    for name in ("zsh-autosuggestions", "zsh-syntax-highlighting"):
+    for owner, name in (
+        ("zsh-users", "zsh-autosuggestions"),
+        ("zsh-users", "zsh-syntax-highlighting"),
+        ("marlonrichert", "zsh-autocomplete"),
+    ):
+        if (plugins / name / f"{name}.plugin.zsh").is_file():
+            print(f"{name} is already installed in {plugins / name}; skipping.")
+            continue
         run(
             git,
             "clone",
-            f"https://github.com/zsh-users/{name}.git",
+            f"https://github.com/{owner}/{name}.git",
             str(plugins / name),
         )
 

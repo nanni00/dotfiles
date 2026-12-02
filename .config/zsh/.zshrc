@@ -83,11 +83,30 @@ ZSH_THEME="robbyrussell"
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(git 1password zsh-syntax-highlighting zsh-autosuggestions zsh-autocomplete)
+# Autocomplete must add its completion functions before Oh My Zsh runs compinit.
+# Prefer the custom plugin directory used by setup.py, with a legacy fallback.
+if [[ -r "${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-autocomplete/zsh-autocomplete.plugin.zsh" ]]; then
+  source "${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-autocomplete/zsh-autocomplete.plugin.zsh"
+elif [[ -r "$ZSH/plugins/zsh-autocomplete/zsh-autocomplete.plugin.zsh" ]]; then
+  source "$ZSH/plugins/zsh-autocomplete/zsh-autocomplete.plugin.zsh"
+else
+  print -u2 'zsh-autocomplete is missing. Run ./setup.py oh-my-zsh plugins install.'
+fi
+
+plugins=(git 1password zsh-autosuggestions zsh-syntax-highlighting)
 # plugins=()
-source $ZSH/oh-my-zsh.sh
+source "$ZSH/oh-my-zsh.sh"
 
 # User configuration
+
+# Load nvm for interactive login and non-login shells.
+export NVM_DIR="${NVM_DIR:-$HOME/.config/nvm}"
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  source "$NVM_DIR/nvm.sh"
+fi
+if [[ -s "$NVM_DIR/bash_completion" ]]; then
+  source "$NVM_DIR/bash_completion"
+fi
 
 # export MANPATH="/usr/local/man:$MANPATH"
 
@@ -127,6 +146,3 @@ AUTO_CD=1
 
 # alias for update kitty
 alias kittyupdate='curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin' 
-
-# To customize prompt, run `p10k configure` or edit ~/.dotfiles/.config/zsh/.p10k.zsh.
-[[ ! -f ~/.dotfiles/.config/zsh/.p10k.zsh ]] || source ~/.dotfiles/.config/zsh/.p10k.zsh
